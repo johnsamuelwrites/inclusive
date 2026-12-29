@@ -10,10 +10,12 @@ and to suggest possible replacements.
 """
 
 import json
+import sys
 
 import typer
 import rich
 from rich.console import Console
+from rich.text import Text
 from inclusivewriting.file_utils import read_file
 from inclusivewriting.text_utils import read_input_from_terminal
 from inclusivewriting.locale_utils import (
@@ -43,6 +45,9 @@ def detect(
     no_color: bool = typer.Option(
         False, "--no-color", help="Disable colored output in text mode"
     ),
+    docstrings: bool = typer.Option(
+        False, "--docstrings", help="Check only docstrings in Python source"
+    ),
 ):
     """
     Detect possible issues in an input text or from a file and
@@ -59,7 +64,9 @@ def detect(
         language, _ = get_default_locale_encoding()
 
     try:
-        if filepath is None:
+        if filepath is None and docstrings:
+            text = sys.stdin.read()
+        elif filepath is None:
             if not quiet and output_format == "text":
                 console.print(_("Enter [bold magenta]a text[/bold magenta]."), end="")
                 console.print(_(" Press [bold magenta]Ctrl+D[/bold magenta] to exit:"))
@@ -68,7 +75,7 @@ def detect(
             text = read_file(filepath)
 
         used_suggestions, suggestions, updated_text, matches = detect_and_get_rule_matches(
-            language, text, config
+            language, text, config, docstrings_only=docstrings
         )
     except Exception as error:
         rich.print(f"Error: {error}")
@@ -95,11 +102,17 @@ def detect(
                 for match in matches
             ],
         }
-        rich.print(json.dumps(output, ensure_ascii=False, indent=2))
+        typer.echo(json.dumps(output, ensure_ascii=False, indent=2))
     else:
-        updated_text_markup = updated_text.replace("<change>", "[bold green]")
-        updated_text_markup = updated_text_markup.replace("</change>", "[/bold green]")
-        console.print(updated_text_markup)
+        if docstrings:
+            highlighted = Text(text)
+            for match in matches:
+                highlighted.stylize("bold green", match.start, match.end)
+            console.print(highlighted)
+        else:
+            updated_text_markup = updated_text.replace("<change>", "[bold green]")
+            updated_text_markup = updated_text_markup.replace("</change>", "[/bold green]")
+            console.print(updated_text_markup)
         if not quiet:
             console.print()
         if len(sorted_used_suggestions) > 0 and not quiet:

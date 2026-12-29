@@ -97,6 +97,60 @@ class CliTestSuite(unittest.TestCase):
         finally:
             os.unlink(file_path)
 
+    def test_docstrings_preserve_source_offsets(self):
+        """Check only Python docstrings and report positions in the original file."""
+        source = (
+            '"""Man hours."""\n'
+            '# he\n'
+            'label = "he"\n'
+            'class Team:\n'
+            '    """He works."""\n'
+            '    async def run(self):\n'
+            '        """Estimated\n        man hours."""\n'
+            '        return "he"\n'
+            'def café(): "he"\n'
+            'raise RuntimeError("do not execute")\n'
+        )
+        path = self._write_temp_file(source)
+        self.addCleanup(os.unlink, path)
+        result = self._invoke_detect(
+            ["en", "--filepath", path, "--docstrings", "--format", "json"]
+        )
+        self.assertEqual(result.exit_code, 1, result.stdout)
+        output = json.loads(result.stdout)
+        matches = output["matches"]
+        self.assertEqual(
+            [item["match"] for item in matches], ["Man hours", "He", "man hours", "he"]
+        )
+        self.assertEqual(matches[-1]["start"], source.rindex('"he"') + 1)
+        for item in matches:
+            self.assertEqual(source[item["start"] : item["end"]], item["match"])
+        self.assertIn("person hours", matches[0]["replacements"])
+
+    def test_docstrings_skip_non_documentation(self):
+        """Comments and ordinary literals should never trigger a finding."""
+        path = self._write_temp_file(
+            '("This "  # he\n "is inclusive."); message = "he"\n'
+        )
+        self.addCleanup(os.unlink, path)
+        result = self._invoke_detect(["en", "--filepath", path, "--docstrings"])
+        self.assertEqual(result.exit_code, 0, result.stdout)
+
+    def test_docstrings_stdin(self):
+        """Read multiline input and keep code containing brackets intact."""
+        source = 'values = ["he"]\ndef run():\n    r"""[red]he[/red]"""\n'
+        result = self.runner.invoke(app, ["en", "--docstrings", "--quiet"], input=source)
+        self.assertEqual(result.exit_code, 1)
+        self.assertEqual(result.stdout.strip(), source.strip())
+
+    def test_docstrings_invalid_python(self):
+        """Invalid source is an input error."""
+        path = self._write_temp_file("def broken(")
+        self.addCleanup(os.unlink, path)
+        result = self._invoke_detect(["en", "--filepath", path, "--docstrings"])
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("Error", result.stdout)
+
     def test_detect_invalid_format(self):
         """
         Detect command should return exit code 2 for invalid formats.

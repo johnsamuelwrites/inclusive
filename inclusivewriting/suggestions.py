@@ -15,6 +15,7 @@ from inclusivewriting.configuration import (
 from inclusivewriting.rulepacks import load_rulepack
 from inclusivewriting.schema_utils import normalize_string_list
 from inclusivewriting.rules import RuleEngine, RuleMatch
+from inclusivewriting.text_utils import docstring_spans
 
 
 class Lexeme:
@@ -216,7 +217,7 @@ def _highlighted_text_from_matches(text: str, matches: List[RuleMatch]) -> str:
 
 
 def detect_and_get_rule_matches(
-    language: str, text: str, config_file: str = None
+    language: str, text: str, config_file: str = None, *, docstrings_only: bool = False
 ) -> Tuple[set, Dict[str, Suggestion], str, List[RuleMatch]]:
     """
     Detect possible issues in text and return rule-level matches.
@@ -224,7 +225,14 @@ def detect_and_get_rule_matches(
     config_file = get_all_language_resource_config_file(config_file)
     rules = load_rulepack(language, config_file)
     suggestions = _build_suggestions_from_rules(rules)
-    matches = RuleEngine(rules).find_matches(text)
+    engine = RuleEngine(rules)
+    spans = docstring_spans(text) if docstrings_only else [(0, len(text))]
+    matches = []
+    for start, end in spans:
+        for match in engine.find_matches(text[start:end]):
+            match.start += start
+            match.end += start
+            matches.append(match)
     used_suggestions = {match.matched_text for match in matches}
     updated_text = _highlighted_text_from_matches(text, matches)
     return used_suggestions, suggestions, updated_text, matches

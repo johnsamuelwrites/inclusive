@@ -47,6 +47,21 @@ python -m inclusivewriting en --filepath filepath --quiet
 python -m inclusivewriting en --filepath filepath --no-color
 ```
 
+### Check Python docstrings
+
+Use `--docstrings` to check module, class, function and async function
+docstrings without importing or executing the source. Comments and ordinary
+string literals are skipped.
+
+```sh
+python -m inclusivewriting en --docstrings --filepath example.py --format json
+python -m inclusivewriting en --docstrings < example.py
+```
+
+JSON offsets refer to the original source text. Each literal is checked as
+written, so escape sequences are left intact and phrases cannot span two
+separate literals. Invalid Python returns exit code 2.
+
 ### Exit codes
 * `0`: no issues found
 * `1`: one or more issues found
