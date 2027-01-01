@@ -6,7 +6,9 @@
 
 """Test suite for multilingual rule-packs."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from inclusivewriting.rulepacks import (
     list_available_languages,
@@ -43,6 +45,13 @@ class RulepacksTestSuite(unittest.TestCase):
         """
         errors = validate_rulepack("en", self.config_file)
         self.assertEqual(errors, [])
+
+    def test_custom_config_with_bundled_list(self):
+        """An external configuration may still refer to packaged rules."""
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "config.json"
+            config.write_text('{"en": ["./resources/en/list.json"]}', encoding="utf-8")
+            self.assertTrue(load_rulepack("en", str(config)))
 
 
 if __name__ == "__main__":

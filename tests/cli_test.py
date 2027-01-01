@@ -12,6 +12,7 @@ import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 
 from typer.testing import CliRunner
 
@@ -96,6 +97,36 @@ class CliTestSuite(unittest.TestCase):
             self.assertEqual(result.exit_code, 0)
         finally:
             os.unlink(file_path)
+
+    def test_detect_custom_word_list(self):
+        """Resolve word lists relative to the configuration or by absolute path."""
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "config.json"
+            words = Path(directory) / "words.json"
+            text = Path(directory) / "input.txt"
+            words.write_text(
+                json.dumps({"chairman": {"replacement": {"chair": {}}}}),
+                encoding="utf-8",
+            )
+            text.write_text("The chairman spoke.", encoding="utf-8")
+
+            for path in (words.name, str(words)):
+                with self.subTest(path=path):
+                    config.write_text(json.dumps({"en": [path]}), encoding="utf-8")
+                    result = self._invoke_detect(
+                        [
+                            "en",
+                            "--config",
+                            str(config),
+                            "--filepath",
+                            str(text),
+                            "--format",
+                            "json",
+                        ]
+                    )
+                    self.assertEqual(result.exit_code, 1, result.stdout)
+                    output = json.loads(result.stdout)
+                    self.assertEqual(output["matches"][0]["replacements"], ["chair"])
 
     def test_detect_invalid_format(self):
         """
