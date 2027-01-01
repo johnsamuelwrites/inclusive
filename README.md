@@ -47,6 +47,25 @@ python -m inclusivewriting en --filepath filepath --quiet
 python -m inclusivewriting en --filepath filepath --no-color
 ```
 
+### Custom word lists
+
+Use `--config` to select word lists and `--filepath` to select the text to check.
+For example, save the following as `config.json` next to a `words.json` file
+in the [suggestion format](./CONTRIBUTE.md#language-suggestion).
+
+```json
+{"en": ["./words.json"]}
+```
+
+```
+python -m inclusivewriting en --config config.json --filepath article.txt
+```
+
+Relative paths are resolved from the configuration file's directory first,
+then from the package for bundled lists. Absolute paths work too. To include
+the built-in English rules, add `./resources/en/list.json` and
+`./resources/en/pronouns.json` to the same array.
+
 ### Exit codes
 * `0`: no issues found
 * `1`: one or more issues found

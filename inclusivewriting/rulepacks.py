@@ -7,6 +7,7 @@
 """Multilingual rule-pack loading and validation."""
 
 import json
+from pathlib import Path
 from typing import Dict, List
 
 from inclusivewriting.configuration import (
@@ -62,11 +63,16 @@ def load_rulepack(language: str, config_file: str = None) -> List[Rule]:
     resources = get_all_language_resources(config_file)
 
     rules: List[Rule] = []
-    for relative_path in resources.get(language, []):
-        full_path = package_file_path(relative_path)
+    for resource_path in resources.get(language, []):
+        full_path = Path(config_file).parent / resource_path
+        # Older custom configurations can also refer to bundled word lists.
+        if not Path(resource_path).is_absolute() and not full_path.exists():
+            bundled_path = Path(package_file_path(resource_path))
+            if bundled_path.is_file():
+                full_path = bundled_path
         parsed = json.loads(read_file(full_path))
         if not isinstance(parsed, dict):
-            raise ValueError(f"Invalid resource format in file: {relative_path}")
+            raise ValueError(f"Invalid resource format in file: {resource_path}")
 
         for phrase, payload in parsed.items():
             rules.append(_build_rule(language, phrase, payload))
